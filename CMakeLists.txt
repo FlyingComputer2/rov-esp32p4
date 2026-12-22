@@ -5,7 +5,7 @@
 # -DFETCHCONTENT_SOURCE_DIR_WINJECT_SDIO_PROXY=<dir>,
 # -DFETCHCONTENT_SOURCE_DIR_VSTREAMER=<dir>, -DFETCHCONTENT_SOURCE_DIR_KRONO=<dir>,
 # -DFETCHCONTENT_SOURCE_DIR_SYS_APPLET=<dir>, -DFETCHCONTENT_SOURCE_DIR_WINJECT_FEC=<dir>,
-# -DFETCHCONTENT_SOURCE_DIR_UDPFS=<dir>.
+# -DFETCHCONTENT_SOURCE_DIR_UDPFS=<dir>, -DFETCHCONTENT_SOURCE_DIR_CSV_LOGGER=<dir>.
 cmake_minimum_required(VERSION 3.16)
 if(NOT DEFINED PROJECT_VER)
     set(PROJECT_VER "0.1.0")
@@ -53,7 +53,14 @@ FetchContent_Declare(udpfs
     GIT_TAG f755977a1400ecd9a7e59266f990ddd7b9299e3e
 )
 set(UDPFS_CONFIG_DIR ${CMAKE_CURRENT_LIST_DIR}/udpfs_config)
-foreach(dep winject_l3 winject_sdio_proxy vstreamer krono sys_applet udpfs)
+# csv-logger (therooftopprinz/csv-logger): generic header-only CSV logger for the
+# stats streams (components/stats_service). The pin is the local commit until the
+# repo is pushed; build with -DFETCHCONTENT_SOURCE_DIR_CSV_LOGGER=<csv-logger> until then.
+FetchContent_Declare(csv_logger
+    GIT_REPOSITORY https://github.com/therooftopprinz/csv-logger.git
+    GIT_TAG ead88ec837d1dc2793f74d5cee30b2d82d38f71e
+)
+foreach(dep winject_l3 winject_sdio_proxy vstreamer krono sys_applet udpfs csv_logger)
     FetchContent_GetProperties(${dep})
     if(NOT ${dep}_POPULATED)
         FetchContent_Populate(${dep})

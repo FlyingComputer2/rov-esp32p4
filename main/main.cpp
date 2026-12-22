@@ -70,6 +70,7 @@
 #include "board_pins.hpp"
 #include "sd_card.hpp"
 #include "rover_sample/rover_sample.hpp"
+#include "stats_service.hpp"
 #include "sys_applet/applet.hpp"
 #include "udpfs_idf/service.hpp"
 #include "vstreamer_idf/live_tx.hpp"
@@ -175,6 +176,7 @@ constexpr int k_video_mplane_port = 5090;
  *   8 clock-sync m-plane               synch_mp_tx / synch_mp_rx
  *  10 system m-plane (sys_applet)      sys_mp_tx / sys_mp_rx
  *  11 remote files (udpfs)             udpfs_tx / udpfs_rx
+ *  12 csv log lines (stats_service)    csv_tx / csv_rx (rover -> ground only)
  * 7 and 8 serve the same commands as the UDP consoles; the ground is a
  * udp_server on 5102 / 5112 (replies to the last sender, one operator at a
  * time). */
@@ -192,6 +194,10 @@ const app_upstream k_sys_mplane_up {{"sys_mp_tx", "sys_mp_rx"}, 16};
 /* A client keeps a window of requests in flight (8 by default) and resends;
  * room for several windows while a card write holds the udpfs thread. */
 const app_upstream k_udpfs_up {{"udpfs_tx", "udpfs_rx"}, 64};
+/* The stats service's csv-logger lines, one datagram each: a 2 s tick pushes up
+ * to ~16 lines at once (about 64 with headers and snapshots), and l3 drains them
+ * onto the air. Nothing arrives from the ground on this upstream. */
+const app_upstream k_csv_up {{"csv_tx", "csv_rx"}, 128};
 
 constexpr const char* k_bwtest_console = "0.0.0.0:5100";
 
@@ -259,7 +265,8 @@ bool start_dplane_queues()
         !register_app_upstream(k_synch_up) || !register_app_upstream(k_bwtest_up) ||
         !register_app_upstream(k_rc_up) || !register_app_upstream(k_bwtest_mplane_up) ||
         !register_app_upstream(k_synch_mplane_up) || !register_app_upstream(k_sys_mplane_up) ||
-        !register_app_upstream(k_udpfs_up))
+        !register_app_upstream(k_udpfs_up) || !register_queue(k_csv_up.names.to_l3.c_str(), 128) ||
+        !register_queue(k_csv_up.names.from_l3.c_str(), 4))
     {
         return false;
     }
@@ -619,6 +626,50 @@ esp_err_t start_board_i2c()
     return i2c_master_bus_reset(bus);
 }
 
+/* csv-logger streams (components/stats_service): every 2 s one low-priority thread
+ * reads l3, the C6, the proxy and the system and sends one datagram per line into
+ * l3's upstream 12 (queue csv_tx); the ground forwards them to the phone. Nothing is
+ * stored here. The queue is lossy (the oldest line goes when it is full), so send
+ * never blocks, and the rover cannot know whether the phone is listening. */
+stats_service::service g_stats;
+
+void start_stats(const winject::L3& l3)
+{
+    auto to_l3 = dp_queue_registry::get_instance().get(k_csv_up.names.to_l3);
+    auto wifi_rx = dp_queue_registry::get_instance().get(k_wifi_rx);
+    if (!to_l3)
+    {
+        printf("ROVER_STATS no queue %s\n", k_csv_up.names.to_l3.c_str());
+        return;
+    }
+    stats_service::config cfg;
+    cfg.device = "rov";
+    /* l3's FEC limit (1438); the phone's USB channel allows 1445. */
+    cfg.mtu = 1438;
+    cfg.send = [to_l3](const uint8_t* data, size_t len)
+    {
+        if (len == 0 || len > 1438)
+        {
+            return false;
+        }
+        to_l3->push(bfc::shared_sized_buffer::copy_from(data, len));
+        return true;
+    };
+    cfg.radio_rx_queue = [wifi_rx](size_t* depth, size_t* capacity)
+    {
+        if (wifi_rx)
+        {
+            *depth = wifi_rx->size();
+            *capacity = wifi_rx->capacity();
+        }
+    };
+    g_stats.configure(std::move(cfg));
+    if (!g_stats.start(l3))
+    {
+        printf("ROVER_STATS_FAILED\n");
+    }
+}
+
 void* run_l3(void*)
 {
     /* For the threads winject-l3 starts; the upstream callbacks below set
@@ -639,6 +690,7 @@ void* run_l3(void*)
     auto started = [&](const winject::L3& l3)
     {
         start_rssi_poll(l3);
+        start_stats(l3);
         if (!cfg.console_in.empty())
         {
             const winject::Status s =
@@ -852,6 +904,10 @@ extern "C" void app_main(void)
         nvs_flash_erase();
         nvs_flash_init();
     }
+    /* The csv-logger boot number (an NVS counter), before any logger exists. */
+    const uint32_t boot_number = stats_service::next_boot_number();
+    printf("ROVER_BOOT number=%u\n", (unsigned)boot_number);
+
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
 
