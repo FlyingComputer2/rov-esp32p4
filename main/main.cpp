@@ -70,7 +70,7 @@
 #include "board_pins.hpp"
 #include "sd_card.hpp"
 #include "rover_sample/rover_sample.hpp"
-#include "stats_service.hpp"
+#include "stats_service/stats_service.hpp"
 #include "sys_applet/applet.hpp"
 #include "udpfs_idf/service.hpp"
 #include "vstreamer_idf/live_tx.hpp"
