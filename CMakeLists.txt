@@ -24,7 +24,7 @@ FetchContent_Declare(bfc
 )
 FetchContent_Declare(winject_l3
     GIT_REPOSITORY https://github.com/winject-wireless/winject-l3.git
-    GIT_TAG 9483d71938c9d7d280e6e129c53bbae3d443bb55
+    GIT_TAG 85076198edeb1dbcf0153e612b0d448deeb746e4
 )
 FetchContent_Declare(winject_sdio_proxy
     GIT_REPOSITORY https://github.com/winject-wireless/winject-radio-esp32-sdio-proxy.git
