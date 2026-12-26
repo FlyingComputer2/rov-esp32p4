@@ -774,8 +774,8 @@ vstreamer::idf::live_tx_config video_config()
     cfg.mplane_port = k_video_mplane_port;
     /* On the app reactor (core 1), not a vs_mplane thread of its own. */
     cfg.mplane_reactor = k_apps_reactor;
-    cfg.src = {{"buffers", "3"}, {"fps", "30"},    {"bitrate", "6000"},
-               {"gop", "30"},    {"qp_min", "20"}, {"qp_max", "51"}};
+    cfg.src = {{"buffers", "3"}, {"fps", "30"},    {"bitrate", "1000"},
+               {"gop", "2"},     {"qp_min", "20"}, {"qp_max", "51"}};
     /* No sender keys: FEC is l3's (upstream 1). */
     /* The encoder's AUs, teed to Matroska on the card: /sdcard/rec/rov_NNNN-NNN.mkv; and
      * one-shot JPEG photos (`set photo take 1`): /sdcard/photo/rov_NNNN.jpg. No card, no

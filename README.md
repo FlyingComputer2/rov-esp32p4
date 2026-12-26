@@ -70,12 +70,12 @@ Console (921600 baud): `ROVER_SD …` / `ROVER_SD_FAILED …` at boot, `ROVER_IP
 
 ## Config
 
-[`config/winject.conf`](config/winject.conf): radio m-plane on loopback and d-plane on queues (channel 1, OFDM_24M, 11 dBm, domain 0xB00B), manager console on UDP 2400, and thirteen upstreams (0-12). The ground P4 carries the same thirteen, buses swapped. Buses belong to the flow, not the index:
+[`config/winject.conf`](config/winject.conf): radio m-plane on loopback and d-plane on queues (channel 14, CCK_11M_L, 20 dBm, domain 0xB00B), manager console on UDP 2400, and thirteen upstreams (0-12). The ground P4 carries the same thirteen, buses swapped. Buses belong to the flow, not the index:
 
 | id | Stream | Rover endpoint | Buses (tx / rx) | Manager FEC |
 |----|--------|----------------|-----------------|-------------|
 | 0 | Clock sync (krono SynchClient) | named queues `synch_tx` (in) / `synch_rx` (out), L3 side on `rover_dp` | b2 / a1 | none |
-| 1 | Video (vstreamer live TX) | queues `video_tx` (in) / `video_rx` (out) | c3 / d4 | RS 6/8, 4 ms spread, 20 ms flush (vstreamer has no FEC) |
+| 1 | Video (vstreamer live TX) | queues `video_tx` (in) / `video_rx` (out) | c3 / d4 | RS 6/12, 50 ms spread, 20 ms flush (vstreamer has no FEC) |
 | 2 | Bandwidth tester (app_bwtest) | named queues `bwtest_tx` / `bwtest_rx`, L3 side on `rover_dp` | f6 / e5 | none (clean loss counts) |
 | 3 | RC car (rover_sample): RC in, telemetry out | named queues `rc_tx` / `rc_rx`, L3 side on `rover_dp` | 17 / 28 | RS 2/5, 20 ms flush |
 | 4 | L3 manager m-plane | UDP static `127.0.0.1:2410` → console `127.0.0.1:2400` | 6a / a6 | RS 2/5. The ground is UDP server on `0.0.0.0:2410` (buses a6 / 6a) |
@@ -90,7 +90,7 @@ Console (921600 baud): `ROVER_SD …` / `ROVER_SD_FAILED …` at boot, `ROVER_IP
 
 Existing upstreams keep their ids and buses. Upstreams 7 and 8 are the tester's and the sync client's m-planes: their applets serve their consoles' commands directly on their queues (no socket in between). Like 4-6, the ground is a UDP server that replies to the last sender, so one operator at a time. Upstreams 5 to 9 only pair when both boards run this layout; an older image counts their frames as `rx_drop_bus`. Update both boards together: before this layout, 7-9 went through `mplane_relay`, which prefixed a client-id byte, so a relay image and a direct image do not understand each other's 7-9 traffic.
 
-The video settings (bitrate; the payloader's 1400-byte `mtu` keeps datagrams under winject-l3's 1438-byte FEC limit) are in `main/main.cpp`; they can be changed locally on UDP 5090 or from the ground on UDP 5092 (`get/set src|pay|snd <key>`; `set tx pause 1` pauses live TX, nothing sent while camera and encoder keep running, and `set tx pause 0` resumes it from a fresh IDR). The camera's image controls change live the same way, e.g. `set src exposure_us 8000`, `set src awb 0`, `set src contrast 140`; `get src sensor_state` and `get src isp_state` read the camera back (keys in vstreamer's docs/vstreamer.md). The manager console, C6 radio m-plane and vstreamer m-plane have no authentication. Upstream 5 lets a ground-side client change the rover radio's channel, power and modulation or reset it, and upstream 6 lets one reconfigure the rover video path; use only on the trusted domain/link.
+The video settings (boot defaults: bitrate 1000 kbit/s, GOP 2; the payloader's 1400-byte `mtu` keeps datagrams under winject-l3's 1438-byte FEC limit) are in `main/main.cpp`; they can be changed locally on UDP 5090 or from the ground on UDP 5092 (`get/set src|pay|snd <key>`; `set tx pause 1` pauses live TX, nothing sent while camera and encoder keep running, and `set tx pause 0` resumes it from a fresh IDR). The camera's image controls change live the same way, e.g. `set src exposure_us 8000`, `set src awb 0`, `set src contrast 140`; `get src sensor_state` and `get src isp_state` read the camera back (keys in vstreamer's docs/vstreamer.md). The manager console, C6 radio m-plane and vstreamer m-plane have no authentication. Upstream 5 lets a ground-side client change the rover radio's channel, power and modulation or reset it, and upstream 6 lets one reconfigure the rover video path; use only on the trusted domain/link.
 
 ## App and C6 update (udp_ota)
 
@@ -288,6 +288,6 @@ Video runs end to end over the air on the bench (P4 + C6 → GS RTL8812AU, a few
 - On channel 13 (the earlier pairing with the GS), FEC 21/31 at 75 ms spread gives 0–0.7% residual RTP loss at 22–27 fps; 10/12 left 3.8% (3.6 fps); 15/31 runs core 0 out of time beside the proxy and winject-l3. On channel 1 every FEC tried (10/12 to 21/31) was clean at 27–28 fps.
 
 Open points:
-- Channel 1 needs the GS on channel 1 too (the ground P4 is). The cause of the per-channel loss (local in-band interference or desense at each receiver) is not known; channel 1 may not be the clean one elsewhere.
+- Channel 1 needs the GS on channel 1 too (both boot on channel 14). The cause of the per-channel loss (local in-band interference or desense at each receiver) is not known; channel 1 may not be the clean one elsewhere.
 - TX pacing on the P4: winject-l3's reactor and TX thread wait in FreeRTOS ticks (1 ms), coarser than on Linux.
-- FEC moved from vstreamer to winject-l3's upstream 1 (`config/winject.conf`: 6/8, 4 ms spread); change it on the l3 console with `uu id=1 k= n= fec_spread=`; it applies from the next FEC block, without restarting the stream or dropping anything. The ground's receiver reports the upstream's air counters back to `stream_sender` as the link half of its link reports.
+- FEC moved from vstreamer to winject-l3's upstream 1 (`config/winject.conf`: 6/12, 50 ms spread); change it on the l3 console with `uu id=1 k= n= fec_spread=`; it applies from the next FEC block, without restarting the stream or dropping anything. The ground's receiver reports the upstream's air counters back to `stream_sender` as the link half of its link reports.
