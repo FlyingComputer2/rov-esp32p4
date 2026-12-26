@@ -55,10 +55,10 @@ FetchContent_Declare(udpfs
 )
 set(UDPFS_CONFIG_DIR ${CMAKE_CURRENT_LIST_DIR}/udpfs_config)
 # csv-logger (therooftopprinz/csv-logger): generic header-only CSV logger for the
-# stats streams. Not yet on its main branch: the pin is on feature/header-only-core.
+# stats streams.
 FetchContent_Declare(csv_logger
     GIT_REPOSITORY https://github.com/therooftopprinz/csv-logger.git
-    GIT_TAG 78db6576c6a93157205b772e9adce045aa2ce94b
+    GIT_TAG 12ab221cedb366ad9eae519c3882462bd469711a
 )
 # The stats service (link + system statistics as csv-logger streams), shared with
 # gnd-esp32p4. It uses this firmware's bfc and csv_logger and pins none.
