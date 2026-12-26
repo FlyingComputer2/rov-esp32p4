@@ -5,7 +5,8 @@
 # -DFETCHCONTENT_SOURCE_DIR_WINJECT_SDIO_PROXY=<dir>,
 # -DFETCHCONTENT_SOURCE_DIR_VSTREAMER=<dir>, -DFETCHCONTENT_SOURCE_DIR_KRONO=<dir>,
 # -DFETCHCONTENT_SOURCE_DIR_SYS_APPLET=<dir>, -DFETCHCONTENT_SOURCE_DIR_WINJECT_FEC=<dir>,
-# -DFETCHCONTENT_SOURCE_DIR_UDPFS=<dir>.
+# -DFETCHCONTENT_SOURCE_DIR_UDPFS=<dir>, -DFETCHCONTENT_SOURCE_DIR_CSV_LOGGER=<dir>,
+# -DFETCHCONTENT_SOURCE_DIR_STATS_SERVICE=<dir>.
 cmake_minimum_required(VERSION 3.16)
 if(NOT DEFINED PROJECT_VER)
     set(PROJECT_VER "0.1.0")
@@ -53,7 +54,19 @@ FetchContent_Declare(udpfs
     GIT_TAG f755977a1400ecd9a7e59266f990ddd7b9299e3e
 )
 set(UDPFS_CONFIG_DIR ${CMAKE_CURRENT_LIST_DIR}/udpfs_config)
-foreach(dep winject_l3 winject_sdio_proxy vstreamer krono sys_applet udpfs)
+# csv-logger (therooftopprinz/csv-logger): generic header-only CSV logger for the
+# stats streams. Not yet on its main branch: the pin is on feature/header-only-core.
+FetchContent_Declare(csv_logger
+    GIT_REPOSITORY https://github.com/therooftopprinz/csv-logger.git
+    GIT_TAG 78db6576c6a93157205b772e9adce045aa2ce94b
+)
+# The stats service (link + system statistics as csv-logger streams), shared with
+# gnd-esp32p4. It uses this firmware's bfc and csv_logger and pins none.
+FetchContent_Declare(stats_service
+    GIT_REPOSITORY https://github.com/FlyingComputer2/stats-service-esp32p4.git
+    GIT_TAG 452a7544f9f1e1a89961621f3efd34c3662edb7c
+)
+foreach(dep winject_l3 winject_sdio_proxy vstreamer krono sys_applet udpfs csv_logger stats_service)
     FetchContent_GetProperties(${dep})
     if(NOT ${dep}_POPULATED)
         FetchContent_Populate(${dep})
@@ -70,6 +83,7 @@ set(EXTRA_COMPONENT_DIRS
     ${winject_l3_SOURCE_DIR}/idf/app_bwtest
     ${krono_SOURCE_DIR}/idf/krono
     ${sys_applet_SOURCE_DIR}/idf/sys_applet
+    ${stats_service_SOURCE_DIR}/idf/stats_service
     ${udpfs_SOURCE_DIR}/idf/udpfs
     ${vstreamer_SOURCE_DIR}/idf/vstreamer
     ${WINJECT_SDIO_PROXY_COMPONENT_DIRS})
