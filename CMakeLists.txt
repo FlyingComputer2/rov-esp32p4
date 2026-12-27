@@ -34,7 +34,7 @@ FetchContent_Declare(winject_sdio_proxy
 # vstreamer sends the video; FEC is winject-l3's (winject-fec, below).
 FetchContent_Declare(vstreamer
     GIT_REPOSITORY https://github.com/FlyingComputer2/vstreamer.git
-    GIT_TAG d1e45232ef0c834472c843cc6a8b16e00fc47b71
+    GIT_TAG b047ba235a0acd463e0b23ec79d0ad9ef5837412
 )
 # Clock sync (rover = SynchClient on L3 upstream 0).
 FetchContent_Declare(krono
